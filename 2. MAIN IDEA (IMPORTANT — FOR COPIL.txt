@@ -1,0 +1,240 @@
+2. MAIN IDEA (IMPORTANT — FOR COPILOT CONTEXT)
+Paste this above your implementation prompt:
+
+📌 SYSTEM IDEA (FOR COPILOT)
+We are upgrading the system from a flat location model to a hierarchical location intelligence system.
+
+Currently:
+- Each location is treated independently (flat structure)
+- Signals, knowledge, and AI outputs are tied only to that single location
+
+Problem:
+- This leads to duplication of data (laws, culture, etc.)
+- No reuse of knowledge across nearby areas
+- Poor scalability
+- Incorrect insights (no district/state context)
+
+Solution:
+
+We introduce a hierarchical location system where each location belongs to a level:
+
+country → state → city → district → locality
+
+Each level stores different types of data:
+- State → laws, governance, culture
+- City/District → infrastructure, trends
+- Locality → reviews, ground signals
+
+The system should:
+- Build and maintain this hierarchy automatically
+- Store and reuse data at the correct level
+- Fetch data intelligently across levels
+- Avoid duplication
+- Support future features like:
+  - context-aware insights
+  - multi-level scoring
+  - efficient data ingestion
+
+Goal:
+Transform the system into a scalable, structured intelligence engine instead of flat data storage.
+⚙️ 3. FULL IMPLEMENTATION PLAN (NOTHING MISSED)
+This is tailored to YOUR current system:
+
+Node + Express
+
+SQLite
+
+aiService
+
+signals
+
+knowledge_base
+
+find-or-create route
+
+🧩 PHASE 1 — DATABASE UPGRADE
+✅ Modify areas table
+Add columns:
+
+level TEXT
+parent_id INTEGER
+normalized_name TEXT
+✅ Levels ENUM (standardize)
+country
+state
+city
+district
+locality
+✅ Why this matters
+prevents duplicates
+
+enables hierarchy traversal
+
+enables reuse
+
+🧩 PHASE 2 — LOCATION SERVICE
+Create:
+/backend/services/locationService.js
+Function:
+parseLocation(lat, lng)
+Use:
+your existing Nominatim
+
+Output:
+{
+  country,
+  state,
+  city,
+  district,
+  locality
+}
+RULES:
+ALWAYS return all levels
+
+if missing → null
+
+normalize names (lowercase, trim)
+
+🧩 PHASE 3 — HIERARCHY BUILDER
+Create:
+/backend/services/hierarchyService.js
+Core function:
+ensureHierarchy(locationObj)
+Flow:
+1. findOrCreate(country)
+2. findOrCreate(state, parent=country)
+3. findOrCreate(city, parent=state)
+4. findOrCreate(district, parent=city)
+5. findOrCreate(locality, parent=district)
+VERY IMPORTANT RULE:
+match using normalized_name + level
+Output:
+{
+  locality_id,
+  full_chain_ids
+}
+🧩 PHASE 4 — UPDATE EXISTING ROUTE
+Modify:
+POST /api/areas/find-or-create
+NEW FLOW:
+1. get lat/lng
+2. parseLocation()
+3. ensureHierarchy()
+4. return locality_id
+REMOVE:
+old single-area creation logic
+
+🧩 PHASE 5 — HIERARCHY HELPERS
+Add in hierarchyService.js:
+
+1. Get full chain
+getLocationChain(area_id)
+2. Get parents
+getParent(area_id)
+3. Get level
+getLevel(area_id)
+🧩 PHASE 6 — SIGNAL SYSTEM UPGRADE
+Modify signals table
+Add:
+
+level TEXT
+area_id (already exists)
+Now signals look like:
+water_shortage → locality  
+crime_rate → district  
+laws → state  
+IMPORTANT:
+👉 Do NOT mix signals across levels in DB
+👉 Keep them separate
+
+🧩 PHASE 7 — SIGNAL FETCH LOGIC
+Create:
+/services/signalService.js
+Function:
+getSignals(area_id)
+Logic:
+1. get locality signals
+2. if weak → include district
+3. if still weak → include city
+Weight system:
+locality = 1.0  
+district = 0.7  
+city = 0.5  
+🧩 PHASE 8 — KNOWLEDGE BASE UPGRADE
+Modify knowledge_base
+Add:
+
+level TEXT
+Example:
+laws → state  
+culture → city  
+risk → locality  
+Retrieval logic:
+1. try locality
+2. fallback → district
+3. fallback → state
+🧩 PHASE 9 — AI SERVICE UPDATE
+Modify aiService.js
+
+BEFORE:
+fetch → vector → LLM
+AFTER:
+1. fetch structured signals (multi-level)
+2. fetch knowledge (multi-level)
+3. send ONLY structured data to LLM
+4. LLM formats response
+IMPORTANT:
+👉 LLM = formatter, NOT thinker
+
+🧩 PHASE 10 — RESPONSE STRUCTURE
+Update API output:
+
+NEW FORMAT:
+{
+  locality: {...},
+  district: {...},
+  state: {...},
+  final_summary: "...",
+  confidence: ...
+}
+🧩 PHASE 11 — UI UPDATE (MINIMAL)
+Group sections:
+
+📍 Local Area
+🏙️ District Context
+🏛️ State Overview
+🧩 PHASE 12 — TESTING (DON’T SKIP)
+Checklist:
+
+ no duplicate cities
+
+ correct parent-child links
+
+ signals still working
+
+ old UI not broken
+
+ fallback works
+
+ confidence behaves correctly
+
+⚠️ THINGS YOU MUST NOT DO
+❌ store full addresses
+❌ skip levels
+❌ merge all signals blindly
+❌ call LLM before DB
+
+🧠 WHAT YOU GET AFTER THIS
+After this phase:
+
+clean DB structure
+
+reusable knowledge
+
+scalable system
+
+ready for:
+
+context layer
+
+scraping layer

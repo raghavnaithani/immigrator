@@ -1,0 +1,402 @@
+🌍 Relocation Intelligence Platform
+A web application that helps users evaluate where to live or move by providing cost insights, risk analysis, cultural understanding, and an explainable liveability score.
+
+🎯 Core Goal
+Help users answer:
+
+“Should I move to this area or not?”
+
+🚀 Key Features
+1. 💰 Rent & Cost Estimation
+Average rent per locality
+
+Cost of living score (food, transport, utilities)
+
+Price trend:
+
+Cheap / Fair / Overpriced
+
+Overpay indicator:
+
+“You’re likely overpaying by X%”
+
+2. ⚠️ AI-Powered Risk Summary (RAG)
+Converts raw reviews into structured insights:
+
+Water issues
+
+Crime levels
+
+Infrastructure problems
+
+Example:
+
+Water: High ⚠️
+Crime: Medium
+Infrastructure: Poor
+3. 🌍 Cultural Insights (RAG)
+“What NOT to do”
+
+“Things that may surprise you”
+
+Practical daily-life advice
+
+4. ⚖️ Laws & Regulations (Contextual)
+Personalized by user type:
+
+Student
+
+Worker
+
+Tourist
+
+Simplified summaries instead of raw legal text
+
+5. 📝 Structured Reviews System
+Category-based ratings:
+
+Water
+
+Safety
+
+Landlord behavior
+
+Text + structured input
+
+6. 🧭 Liveability Score (USP)
+Weighted score combining:
+
+Cost
+
+Safety
+
+Infrastructure
+
+Sentiment
+
+Output:
+
+Overall Score: 7.2/10
+7. 🤖 AI Relocation Assistant
+Natural language queries:
+
+“Is this area safe for students?”
+
+Uses:
+
+RAG
+
+Internal APIs
+
+8. 📍 Area Comparison Tool
+Compare multiple areas:
+
+Cost
+
+Risk
+
+Lifestyle
+
+AI-generated summary
+
+9. 🚨 Hidden Risk Detection
+Detects patterns like:
+
+Power cuts
+
+Scams
+
+Bad landlords
+
+Uses keyword extraction + clustering
+
+10. 🧾 Moving Checklist Generator
+Based on:
+
+Country
+
+Purpose
+
+Outputs:
+
+Required documents
+
+Steps
+
+🏗️ System Architecture
+🔹 High-Level Layers
+1. Frontend
+React + Tailwind
+
+Displays:
+
+Scores
+
+Insights
+
+Comparisons
+
+2. Backend
+Node.js + Express
+
+Modules:
+
+Cost Service
+
+Risk Service
+
+Scoring Engine
+
+Assistant Service
+
+3. Data Layer
+PostgreSQL (Structured)
+Areas
+
+Scores
+
+Reviews
+
+Cost data
+
+Vector DB (FAISS)
+Reviews
+
+Cultural data
+
+Laws
+
+News
+
+4. AI Layer
+RAG Pipeline
+Query → Retrieve → Generate
+Used for:
+
+Risk summary
+
+Cultural tips
+
+Laws explanation
+
+Assistant answers
+
+🧠 Core Concepts Used
+RAG (Retrieval-Augmented Generation)
+
+Embeddings
+
+Vector Databases
+
+Prompt Engineering
+
+Basic Agent Systems
+
+Sentiment Analysis (optional)
+
+🔁 Version Roadmap
+🟢 Version 0 (MVP)
+Goal:
+Fully working + deployed
+
+Features:
+Area search
+
+Static rent data
+
+Basic scoring (rule-based)
+
+Reviews display
+
+No:
+RAG
+
+AI assistant
+
+embeddings
+
+🔵 Version 1 (RAG Introduction)
+Add:
+Risk summary (RAG)
+
+Cultural insights (RAG)
+
+Laws summary (RAG)
+
+🟣 Version 2 (Core Intelligence)
+Add:
+Liveability score
+
+Explanation engine
+
+Confidence score
+
+Area comparison
+
+🔴 Version 3 (Advanced)
+Add:
+AI assistant
+
+Hidden risk detection
+
+Cost prediction (basic)
+
+⚙️ Tech Stack (Free)
+Frontend
+React
+
+Tailwind CSS
+
+Vercel (deployment)
+
+Backend
+Node.js
+
+Express
+
+Render / Railway
+
+Database
+PostgreSQL (Supabase)
+
+Vector DB
+FAISS (local)
+
+AI Models
+Embeddings:
+sentence-transformers (local)
+
+LLM:
+Ollama (local)
+OR
+
+Groq / OpenRouter (free tier)
+
+📡 API Design
+1. Get Area Data
+GET /area/:id
+2. Risk Summary
+GET /area/:id/risk-summary
+3. Cultural Info
+GET /area/:id/culture
+4. Compare Areas
+POST /compare
+5. Add Review
+POST /reviews
+🧱 Database Schema
+areas
+id
+name
+city
+lat
+lng
+scores
+area_id
+safety
+cost
+infrastructure
+overall
+confidence
+reviews
+id
+area_id
+text
+water_score
+safety_score
+sentiment
+created_at
+cost_data
+area_id
+avg_rent
+trend
+overpay_index
+🔄 Data Pipeline
+Ingestion
+Synthetic data → clean → tag → store
+Processing
+Sentiment analysis
+
+Topic extraction
+
+Risk tagging
+
+Storage
+Structured → PostgreSQL
+
+Unstructured → Vector DB
+
+⚖️ Scoring System
+Example Weights:
+Safety → 25%
+
+Cost → 20%
+
+Infrastructure → 20%
+
+Sentiment → 15%
+
+Culture → 10%
+
+Legal → 10%
+
+🧠 Explainability Layer
+Always provide:
+
+Reasons behind score
+
+Supporting evidence
+
+Confidence level
+
+Example:
+
+"Frequent mentions of water shortages in last 3 months"
+⚠️ Handling Missing Data
+Use hierarchical fallback:
+
+Local → City → Region
+
+Also show:
+
+"Low data confidence"
+🧪 Synthetic Data Strategy
+Start with:
+
+Fake reviews
+
+Mock cost data
+
+Predefined scores
+
+Goal:
+👉 Build system first, real data later
+
+🪄 Production Tips
+1. UX > Complexity
+Clean UI
+
+Simple outputs
+
+Visual scores
+
+2. Trust Layer
+Show sources
+
+Show confidence
+
+Show last updated
+
+3. Performance
+Cache responses
+
+Avoid repeated LLM calls
+
+4. Scope Control
+Start with 1–2 cities only
+
+⚠️ What NOT to Do
+No complex multi-agent systems
+
+No real-time scraping initially
+
+No over-engineering

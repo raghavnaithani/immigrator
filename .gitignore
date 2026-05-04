@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Database
+backend/db/database.sqlite
+backend/database.sqlite
+*.sqlite
+
+# Vector Store
+backend/db/vectorstore/
+
+# Build output
+frontend/dist/
+frontend/build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Test files
+backend/run_all_tests.js
+backend/run_reality_tests.js
+backend/test*.js
+backend/server.log
