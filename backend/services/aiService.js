@@ -196,7 +196,18 @@ CITY SIGNALS (importance: ${importance.city}): ${JSON.stringify(grouped.city)}
 
   const response = await llm.invoke(prompt);
   try {
-     const jsonStr = response.content.replace(/```json/g, '').replace(/```/g, '').trim();
+     let raw = response.content.replace(/```json/g, '').replace(/```/g, '').trim();
+     const start = raw.indexOf('{');
+     if (start === -1) throw new Error('No JSON object found');
+     let depth = 0;
+     let end = -1;
+     for (let i = start; i < raw.length; i++) {
+       if (raw[i] === '{') depth++;
+       else if (raw[i] === '}') depth--;
+       if (depth === 0) { end = i; break; }
+     }
+     if (end === -1) throw new Error('Unbalanced JSON');
+     const jsonStr = raw.substring(start, end + 1);
      const obj = JSON.parse(jsonStr);
      return JSON.stringify(obj);
   } catch (e) {
@@ -301,4 +312,77 @@ Format your output cleanly in Markdown using standard bullet points or checkboxe
   return response.content;
 };
 
-module.exports = { getVectorStore, generateInsight, generateComparison, generateChecklist, embeddings, LocalEmbeddings };
+const generateContextInsight = async (contextData, areaName) => {
+  const llm = getLLM();
+  if (!llm) {
+    return {
+      locality_insight: "⚠️ GROQ_API_KEY is missing.",
+      district_context: "⚠️ GROQ_API_KEY is missing.",
+      state_context: "⚠️ GROQ_API_KEY is missing.",
+      final_interpretation: "⚠️ GROQ_API_KEY is missing.",
+      confidence: 0
+    };
+  }
+
+  const prompt = `You are an analysis engine. You are given structured signals at three levels for ${areaName}.
+Your job is to format ONLY the provided data. DO NOT invent facts. DO NOT use training data.
+
+INPUT LEVELS:
+1. LOCALITY (PRIMARY — importance: ${contextData.locality.importance})
+   Signals: ${JSON.stringify(contextData.locality.signals)}
+
+2. DISTRICT (SUPPLEMENTARY — importance: ${contextData.district.importance})
+   Signals: ${JSON.stringify(contextData.district.signals)}
+
+3. STATE (BACKGROUND — importance: ${contextData.state.importance})
+   Knowledge: ${JSON.stringify(contextData.state.knowledge)}
+
+RULES:
+- Do NOT assume missing data. If a level has no signals/knowledge, write: "Insufficient data available."
+- Do NOT mix levels. Locality text must NOT mention district data. District text must NOT mention locality data.
+- Do NOT override importance scores. They are pre-computed mathematically.
+- Locality defines the primary narrative in final_interpretation.
+- District modifies context but does not override.
+- State provides background only.
+- If levels CONTRADICT, state this explicitly.
+- Use nuanced phrasing: "Many users reported...", "Some users mentioned..."
+
+OUTPUT (STRICT JSON, no markdown fences, no extra text):
+{
+  "locality_insight": "markdown string — ground reality of the local area ONLY",
+  "district_context": "markdown string — surrounding district environment ONLY",
+  "state_context": "markdown string — systemic state-level conditions ONLY",
+  "final_interpretation": "markdown string — unified interpretation respecting importance weights"
+}`;
+
+  const response = await llm.invoke(prompt);
+  try {
+    let raw = response.content.replace(/```json/g, '').replace(/```/g, '').trim();
+    // Extract first complete JSON object using balanced brace counting
+    const start = raw.indexOf('{');
+    if (start === -1) throw new Error('No JSON object found');
+    let depth = 0;
+    let end = -1;
+    for (let i = start; i < raw.length; i++) {
+      if (raw[i] === '{') depth++;
+      else if (raw[i] === '}') depth--;
+      if (depth === 0) { end = i; break; }
+    }
+    if (end === -1) throw new Error('Unbalanced JSON');
+    const jsonStr = raw.substring(start, end + 1);
+    const parsed = JSON.parse(jsonStr);
+    parsed.confidence = contextData.confidence;
+    return parsed;
+  } catch (e) {
+    console.error("Context LLM parse error:", e.message);
+    return {
+      locality_insight: response.content,
+      district_context: "Parse error.",
+      state_context: "Parse error.",
+      final_interpretation: response.content,
+      confidence: contextData.confidence
+    };
+  }
+};
+
+module.exports = { getVectorStore, generateInsight, generateComparison, generateChecklist, generateContextInsight, groupSignalsByLevel, computeImportance, embeddings, LocalEmbeddings };

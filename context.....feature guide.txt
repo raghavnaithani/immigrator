@@ -1,0 +1,241 @@
+🧠 1. MASTER IDEA (FOR COPILOT CONTEXT — DO NOT SKIP)
+Paste this before the implementation prompt:
+
+We are upgrading our system from internal multi-level reasoning to user-facing contextual intelligence.
+
+Current system:
+- Already has hierarchical location structure (country → state → city → district → locality)
+- Already extracts and validates signals at each level
+- Already computes weighted importance across levels (locality primary, district secondary, city tertiary)
+- Already prevents hallucination by sending structured signals only to LLM
+
+Problem:
+- Final output is still mostly a single summary
+- Users cannot clearly distinguish:
+  - what is happening inside the locality
+  - what is happening in the surrounding district
+  - what is happening at the state level
+- This leads to loss of clarity and interpretability
+
+Goal:
+
+Build a "Context-Aware Multi-Level Intelligence Layer" that:
+
+1. Separates insights by level:
+   - locality → ground reality
+   - district → surrounding risk/environment
+   - state → systemic conditions
+
+2. Keeps signals separated (NOT merged)
+
+3. Uses existing weighted importance system (already implemented) to guide interpretation
+
+4. Produces structured output:
+
+{
+  locality_insight,
+  district_context,
+  state_context,
+  final_interpretation,
+  confidence
+}
+
+5. Ensures:
+- no hallucination
+- no mixing of levels
+- no over-reliance on LLM
+- LLM only formats structured truth
+
+This is NOT a new data system.
+This is an OUTPUT + INTERPRETATION layer on top of existing signals and hierarchy.
+⚙️ 2. IMPLEMENTATION PLAN (FULL — NOTHING SKIPPED)
+🧩 PHASE 1 — NEW SERVICE
+Create:
+/backend/services/contextService.js
+Core function:
+getContextualInsights(area_id)
+🧩 PHASE 2 — DATA FETCH (USING EXISTING SYSTEM)
+Inside contextService
+Step 1: Get hierarchy
+Use your existing:
+
+getLocationChain(area_id)
+Step 2: Fetch signals (YOU ALREADY BUILT THIS)
+locality_signals
+district_signals
+city_signals (optional)
+Step 3: Fetch knowledge
+state_knowledge (laws, governance)
+city_knowledge (culture)
+🧩 PHASE 3 — STRUCTURE DATA (VERY IMPORTANT)
+DO NOT merge signals
+Create:
+
+contextData = {
+  locality: {
+    signals: [...],
+    importance: X
+  },
+  district: {
+    signals: [...],
+    importance: Y
+  },
+  state: {
+    knowledge: [...],
+    importance: Z
+  }
+}
+🧠 RULE:
+👉 Levels must remain isolated
+
+🧩 PHASE 4 — LLM INPUT DESIGN (CRITICAL)
+You already control hallucination — keep that.
+
+Send ONLY:
+{
+  locality_signals,
+  district_signals,
+  state_info,
+  importance_scores
+}
+DO NOT send:
+❌ raw text
+❌ vector context
+❌ extra explanations
+
+🧩 PHASE 5 — PROMPT (VERY IMPORTANT)
+Use this structure:
+
+You are an analysis engine.
+
+You are given structured signals at three levels:
+
+1. LOCALITY (PRIMARY - weight X)
+2. DISTRICT (SUPPLEMENTARY - weight Y)
+3. STATE (BACKGROUND - weight Z)
+
+RULES:
+- Do NOT assume missing data
+- Do NOT mix levels
+- Do NOT override importance scores
+- Locality defines primary narrative
+- District modifies context
+- State provides background only
+
+OUTPUT FORMAT (STRICT JSON):
+
+{
+  "locality_insight": "...",
+  "district_context": "...",
+  "state_context": "...",
+  "final_interpretation": "...",
+  "confidence": number
+}
+🧩 PHASE 6 — RESPONSE STRUCTURE (API)
+Modify your endpoint:
+
+GET /area/:id/context
+Response:
+{
+  locality_insight: "...",
+  district_context: "...",
+  state_context: "...",
+  final_interpretation: "...",
+  confidence: 0.78
+}
+🧩 PHASE 7 — SCORING ADJUSTMENT (IMPORTANT)
+You already compute importance.
+
+Now:
+
+DO NOT recompute scores
+Instead:
+
+final_score = locality_score + context_adjustment
+Example:
+locality: 8.5
+district risk: -1.0
+state stability: +0.5
+
+final: 8.0
+👉 This keeps:
+
+locality dominant
+
+context influential
+
+🧩 PHASE 8 — UI UPDATE
+Minimal but powerful:
+
+Replace flat output with:
+📍 Local Area
+→ locality_insight
+
+🏙️ District Context
+→ district_context
+
+🏛️ State Overview
+→ state_context
+
+📋 Final Interpretation
+→ final_interpretation
+👉 This is where product becomes “smart”
+
+🧩 PHASE 9 — EDGE CASE HANDLING
+Case 1: No locality data
+locality_insight:
+"Insufficient data for this locality"
+
+district still shown
+Case 2: Contradiction
+Already solved — just ensure output keeps:
+
+"Local signals suggest X, but district indicates Y"
+Case 3: Sparse system
+confidence = low
+🧩 PHASE 10 — TESTING (NEW TESTS)
+✅ Test 1: Clean separation
+Ensure:
+
+locality text does NOT mention district data
+
+✅ Test 2: Context clarity
+User should clearly see:
+
+difference between levels
+
+✅ Test 3: Importance respect
+LLM must follow:
+
+importance values
+
+not signal count
+
+✅ Test 4: No hallucination
+Missing data → must say:
+
+"Insufficient data"
+⚠️ THINGS YOU MUST NOT DO
+❌ merge all signals into one
+❌ let LLM infer importance
+❌ send raw vector context
+❌ overcomplicate scoring
+
+🧠 FINAL ARCHITECTURE (AFTER THIS)
+Signals (multi-level)
+   ↓
+Importance computation
+   ↓
+Context Service (NEW)
+   ↓
+Structured LLM formatting
+   ↓
+Multi-level response
+🚀 WHAT YOU ACHIEVE AFTER THIS
+Your system becomes:
+
+BEFORE:
+“AI summary tool”
+
+AFTER:
+“Context-aware decision intelligence system”

@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db/database');
-const { generateInsight, generateComparison } = require('../services/aiService');
+const { generateInsight, generateComparison, generateContextInsight } = require('../services/aiService');
+const { getContextualInsights } = require('../services/contextService');
 
 // GET /api/areas - Search areas
 router.get('/', (req, res) => {
@@ -66,16 +67,43 @@ router.get('/:id', (req, res) => {
     WHERE a.id = ?
   `;
   
-  db.get(sql, [id], (err, row) => {
+  db.get(sql, [id], async (err, row) => {
     if (err) return res.status(500).json({ error: err.message });
     if (!row) return res.status(404).json({ error: 'Area not found' });
     
     // Add Cost Prediction logic
     if (row.avg_rent && row.trend) {
-      let multiplier = 1.03; // Base 3% inflation
-      if (row.trend === 'Overpriced') multiplier = 0.98; // 2% decrease
-      else if (row.trend === 'Cheap') multiplier = 1.08; // 8% increase
+      let multiplier = 1.03;
+      if (row.trend === 'Overpriced') multiplier = 0.98;
+      else if (row.trend === 'Cheap') multiplier = 1.08;
       row.predicted_rent_1yr = Math.round(row.avg_rent * multiplier);
+    }
+
+    // Context-aware scoring adjustment
+    try {
+      const contextData = await getContextualInsights(parseInt(id));
+      if (contextData && row.overall) {
+        let adjustment = 0;
+        
+        // District negative signals → negative adjustment
+        const districtNeg = contextData.district.signals.filter(s => {
+          const name = (s.signal_name || s.signal || '').toLowerCase();
+          return name.includes('crime') || name.includes('unsafe') || name.includes('gang')
+            || name.includes('violence') || name.includes('scam') || name.includes('theft')
+            || name.includes('mugging') || name.includes('shooting') || name.includes('robbery');
+        });
+        if (districtNeg.length >= 5) adjustment -= 1.0;
+        else if (districtNeg.length >= 2) adjustment -= 0.5;
+        
+        // State knowledge exists → stability bonus
+        if (Object.keys(contextData.state.knowledge).length > 0) adjustment += 0.5;
+
+        row.context_adjustment = adjustment;
+        row.adjusted_overall = parseFloat(Math.max(0, Math.min(10, row.overall + adjustment)).toFixed(1));
+      }
+    } catch (e) {
+      // Context adjustment is optional — don't break the response
+      console.error('Context adjustment error:', e.message);
     }
 
     res.json(row);
@@ -202,6 +230,25 @@ router.get('/:id/hidden-risks', (req, res) => {
       const risks = await generateInsight(id, row.name, 'Hidden Risks');
       res.json({ content: risks });
     } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+});
+
+// GET /api/areas/:id/context — Multi-level contextual intelligence
+router.get('/:id/context', (req, res) => {
+  const id = req.params.id;
+  db.get('SELECT name FROM areas WHERE id = ?', [id], async (err, row) => {
+    if (err || !row) return res.status(404).json({ error: 'Area not found' });
+    try {
+      const contextData = await getContextualInsights(parseInt(id));
+      if (!contextData) {
+        return res.status(404).json({ error: 'Could not build context for this area.' });
+      }
+      const insight = await generateContextInsight(contextData, row.name);
+      res.json(insight);
+    } catch (error) {
+      console.error('Context endpoint error:', error);
       res.status(500).json({ error: error.message });
     }
   });

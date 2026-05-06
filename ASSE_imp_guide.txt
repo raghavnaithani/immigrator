@@ -1,0 +1,236 @@
+🧠 1. MASTER CONTEXT PROMPT (GIVE THIS TO COPILOT FIRST)
+We are implementing a new system layer called:
+
+Adaptive Signal Sufficiency Engine (ASSE)
+
+Current system already has:
+- Hierarchical location system (country → state → city → district → locality)
+- Multi-level signal extraction (locality, district, city, state)
+- Deterministic importance computation (math-based weighting)
+- Context-aware output layer (locality, district, state separation)
+- LLM used only as a renderer (no reasoning authority)
+
+Problem:
+Currently, the system assumes available signals are enough.
+But in reality:
+- Data may be sparse, outdated, or imbalanced
+- Some queries require recent data (e.g. safety, rent)
+- Some require long-term signals (e.g. laws)
+- Some require stronger locality coverage vs district
+
+Goal:
+
+Build a non-blocking, adaptive system that determines:
+
+1. Whether available signals are sufficient
+2. What type of signals are missing:
+   - locality vs district vs state
+   - recent vs mid vs long-term
+3. How strong the current data quality is (quality score)
+4. What ingestion should target (priority guidance)
+
+Constraints:
+
+- DO NOT use fixed numbers like "minimum 10 signals"
+- Use dynamic / relative thresholds
+- DO NOT block API response
+- DO NOT mix ingestion logic inside ASSE
+- DO NOT treat all levels equally
+- Must be query-aware (safety vs rent vs laws)
+
+Output must guide ingestion but NOT perform ingestion.
+
+This system acts as a "data quality evaluator" before the context engine.
+⚙️ 2. FINAL IMPLEMENTATION PLAN (UPDATED + CORRECT)
+🧩 PHASE 1 — SIGNAL TIME INTELLIGENCE
+Goal:
+Enable time-awareness (your strongest idea)
+
+Changes:
+Add to signals:
+
+time_bucket: recent | mid | long
+Logic:
+recent: < 14 days
+mid: 14 days – 6 months
+long: > 6 months
+✅ PASS CRITERIA
+ Every signal correctly categorized
+
+ Queries can return counts by time_bucket
+
+ No missing timestamps
+
+ Old signals fall into “long”
+
+🧩 PHASE 2 — QUERY PROFILE SYSTEM
+Create:
+/services/queryService.js
+Function:
+getQueryProfile(query_type)
+Example output:
+{
+  priority_level: "locality",
+  needs_recent: true,
+  needs_long_term: false,
+  context_weight: "district"
+}
+IMPORTANT:
+👉 Behavior-based, NOT numeric rules
+
+✅ PASS CRITERIA
+ safety → requires recent + district context
+
+ rent → locality + recent priority
+
+ laws → long-term only
+
+ system behaves differently per query
+
+🧩 PHASE 3 — SUFFICIENCY ENGINE CORE
+Create:
+/services/sufficiencyService.js
+Function:
+checkSufficiency(area_id, query_type)
+INTERNAL LOGIC
+Step 1: Fetch grouped signals
+locality
+district
+city
+state
+Step 2: Build coverage map
+{
+  locality: { total, recent, mid, long },
+  district: { ... },
+  state: { ... }
+}
+Step 3: RELATIVE EVALUATION (CRITICAL CHANGE)
+❌ DO NOT:
+
+if total < 10 ❌
+✅ DO:
+
+locality_strength = locality.total / (district.total + 1)
+
+recent_ratio = recent / total
+
+balance_score = distribution across levels
+Step 4: QUALITY SCORE
+quality_score =
+  (locality_strength * 0.5) +
+  (recent_ratio * 0.3) +
+  (balance_score * 0.2)
+Step 5: GAP DETECTION
+Example:
+
+gaps:
+{
+  locality: "weak",
+  recent: "missing",
+  district: "sufficient"
+}
+Step 6: FINAL OUTPUT
+{
+  sufficient: quality_score > 0.6,
+  quality_score: 0.52,
+  gaps: {...},
+  recommendation: {
+    should_ingest: true,
+    priority: ["locality", "recent"]
+  }
+}
+✅ PASS CRITERIA
+ Works with small AND large datasets
+
+ No fixed thresholds anywhere
+
+ Detects missing recent signals correctly
+
+ Detects weak locality vs strong district
+
+ quality_score is smooth (not binary)
+
+🧩 PHASE 4 — NON-BLOCKING INTEGRATION
+Modify:
+GET /api/areas/:id/context
+Flow:
+1. run checkSufficiency()
+2. IF insufficient → trigger ingestion (async)
+3. return response immediately
+🚨 RULE:
+👉 NEVER WAIT for ingestion
+
+✅ PASS CRITERIA
+ Response latency unchanged
+
+ Ingestion triggers in background
+
+ UI still instant
+
+🧩 PHASE 5 — RESPONSE QUALITY LAYER
+Add to API:
+data_quality: {
+  score: 0.52,
+  sufficient: false,
+  message: "Limited recent locality data"
+}
+✅ PASS CRITERIA
+ Low score → warning shown
+
+ High score → no warning
+
+ Message reflects actual gaps
+
+🧩 PHASE 6 — INGESTION GUIDANCE (NOT IMPLEMENTATION)
+ASSE returns:
+
+recommendation.priority = ["locality", "recent"]
+👉 This feeds ingestion later
+
+✅ PASS CRITERIA
+ Correct priority generated
+
+ No scraping logic inside ASSE
+
+ Clean separation maintained
+
+🧠 3. FINAL ARCHITECTURE
+Signals
+   ↓
+ASSE (data quality evaluator)
+   ↓
+(if weak)
+   → ingestion trigger (targeted)
+   ↓
+Context Engine
+   ↓
+LLM formatting
+⚠️ CRITICAL CORRECTIONS (FROM YOUR NOTE)
+These are NON-NEGOTIABLE:
+
+❌ DO NOT:
+hardcode numbers
+
+block response
+
+treat all levels equally
+
+embed ingestion logic
+
+✅ MUST DO:
+dynamic thresholds (relative ratios)
+
+time-awareness (recent vs long)
+
+level-awareness (locality priority)
+
+return gaps clearly
+
+🧠 FINAL UNDERSTANDING
+You are NOT building:
+
+“minimum signal checker”
+
+You ARE building:
+
+Adaptive Data Quality Brain

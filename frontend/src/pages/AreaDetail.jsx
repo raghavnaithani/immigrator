@@ -1,11 +1,139 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
-import { ArrowLeft, MapPin, AlertTriangle, TrendingDown, TrendingUp, AlertCircle, ShieldAlert, Globe, Gavel, HelpCircle, EyeOff } from 'lucide-react';
+import { ArrowLeft, MapPin, AlertTriangle, TrendingDown, TrendingUp, AlertCircle, ShieldAlert, Globe, Gavel, HelpCircle, EyeOff, Layers, ChevronDown, ChevronUp } from 'lucide-react';
 import ScoreDisplay from '../components/ScoreDisplay';
 import ReviewList from '../components/ReviewList';
 import AIInsightCard from '../components/AIInsightCard';
 import AIAssistant from '../components/AIAssistant';
+import ReactMarkdown from 'react-markdown';
+
+function ContextIntelligence({ areaId }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [expanded, setExpanded] = useState(true);
+
+  useEffect(() => {
+    const fetchContext = async () => {
+      try {
+        setLoading(true);
+        const res = await axios.get(`http://localhost:5001/api/areas/${areaId}/context`);
+        setData(res.data);
+      } catch (err) {
+        console.error(err);
+        setError('Failed to load contextual intelligence.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchContext();
+  }, [areaId]);
+
+  const confidenceColor = (c) => {
+    if (c >= 0.7) return 'text-green-400 bg-green-500/10 border-green-500/30';
+    if (c >= 0.4) return 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30';
+    return 'text-red-400 bg-red-500/10 border-red-500/30';
+  };
+
+  const confidenceLabel = (c) => {
+    if (c >= 0.7) return 'High';
+    if (c >= 0.4) return 'Medium';
+    return 'Low';
+  };
+
+  return (
+    <div className="glass-card overflow-hidden">
+      {/* Header */}
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center justify-between p-6 hover:bg-slate-800/30 transition-colors"
+      >
+        <div className="flex items-center">
+          <span className="bg-gradient-to-r from-indigo-500 to-cyan-500 rounded-lg p-2 mr-3">
+            <Layers className="w-5 h-5 text-white" />
+          </span>
+          <div className="text-left">
+            <h2 className="text-xl font-bold text-white">Contextual Intelligence</h2>
+            <p className="text-xs text-gray-400 mt-0.5">Multi-level analysis • Signals separated by hierarchy</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {data && (
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${confidenceColor(data.confidence)}`}>
+              {confidenceLabel(data.confidence)} Confidence
+            </span>
+          )}
+          {expanded ? <ChevronUp className="w-5 h-5 text-gray-400" /> : <ChevronDown className="w-5 h-5 text-gray-400" />}
+        </div>
+      </button>
+
+      {/* Body */}
+      {expanded && (
+        <div className="px-6 pb-6 space-y-4">
+          {loading ? (
+            <div className="animate-pulse space-y-4">
+              {[1,2,3,4].map(i => (
+                <div key={i} className="bg-slate-800/40 rounded-lg p-4 space-y-2">
+                  <div className="h-3 bg-slate-700/50 rounded w-1/4"></div>
+                  <div className="h-2 bg-slate-700/50 rounded w-3/4"></div>
+                  <div className="h-2 bg-slate-700/50 rounded w-full"></div>
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="flex items-center text-red-400">
+              <AlertCircle className="w-4 h-4 mr-2" />
+              {error}
+            </div>
+          ) : data ? (
+            <>
+              {/* Locality */}
+              <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-4">
+                <h4 className="text-blue-400 font-semibold mb-2 flex items-center text-sm uppercase tracking-wider">
+                  <span className="mr-2">📍</span> Local Area
+                </h4>
+                <div className="text-sm text-gray-300 prose prose-invert prose-sm max-w-none">
+                  <ReactMarkdown>{data.locality_insight}</ReactMarkdown>
+                </div>
+              </div>
+
+              {/* District */}
+              <div className="bg-purple-500/5 border border-purple-500/20 rounded-lg p-4">
+                <h4 className="text-purple-400 font-semibold mb-2 flex items-center text-sm uppercase tracking-wider">
+                  <span className="mr-2">🏙️</span> District Context
+                </h4>
+                <div className="text-sm text-gray-300 prose prose-invert prose-sm max-w-none">
+                  <ReactMarkdown>{data.district_context}</ReactMarkdown>
+                </div>
+              </div>
+
+              {/* State */}
+              <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-4">
+                <h4 className="text-emerald-400 font-semibold mb-2 flex items-center text-sm uppercase tracking-wider">
+                  <span className="mr-2">🏛️</span> State Overview
+                </h4>
+                <div className="text-sm text-gray-300 prose prose-invert prose-sm max-w-none">
+                  <ReactMarkdown>{data.state_context}</ReactMarkdown>
+                </div>
+              </div>
+
+              {/* Final Interpretation */}
+              <div className="bg-slate-800/60 border border-slate-600/30 rounded-lg p-4 mt-2">
+                <h4 className="text-white font-semibold mb-2 flex items-center text-sm uppercase tracking-wider">
+                  <span className="mr-2">📋</span> Final Interpretation
+                </h4>
+                <div className="text-sm text-gray-200 prose prose-invert prose-sm max-w-none">
+                  <ReactMarkdown>{data.final_interpretation}</ReactMarkdown>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AreaDetail() {
   const { id } = useParams();
@@ -49,7 +177,12 @@ export default function AreaDetail() {
               </div>
               <div className="text-center bg-blue-600/20 border border-blue-500/30 rounded-2xl p-4 min-w-[120px]">
                 <div className="text-sm text-blue-300 font-medium uppercase tracking-wider mb-1">Overall</div>
-                <div className="text-4xl font-bold text-white">{area.overall?.toFixed(1)}</div>
+                <div className="text-4xl font-bold text-white">{(area.adjusted_overall ?? area.overall)?.toFixed(1)}</div>
+                {area.context_adjustment != null && area.context_adjustment !== 0 && (
+                  <div className={`text-xs mt-1 font-medium ${area.context_adjustment > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                    {area.context_adjustment > 0 ? '+' : ''}{area.context_adjustment} context
+                  </div>
+                )}
               </div>
             </div>
             
@@ -72,6 +205,9 @@ export default function AreaDetail() {
               </div>
             </div>
           </div>
+
+          {/* Context Intelligence — NEW */}
+          <ContextIntelligence areaId={area.id} />
 
           {/* AI Insights Section */}
           <div className="mt-8 mb-8">
